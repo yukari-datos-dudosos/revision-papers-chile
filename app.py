@@ -52,7 +52,11 @@ TIPOS_DETALLE = {
 }
 DOI_ESTADOS = {"no_existe": "DOI inexistente", "de_otro_articulo": "DOI de otro artículo"}
 ORDEN_CONFIANZA = {"alta": 0, "media": 1, "baja": 2}
-PARAM_HALLAZGO = "doi"  # /hallazgos?doi=<clave> abre ese hallazgo
+PARAM_HALLAZGO = "doi"  # /?doi=<clave> abre ese hallazgo
+GITHUB_USUARIO = "yukari-datos-dudosos"
+GITHUB_PERFIL = f"https://github.com/{GITHUB_USUARIO}"
+GITHUB_REPO = f"{GITHUB_PERFIL}/revision-papers-chile"
+GITHUB_ISSUES = f"{GITHUB_REPO}/issues/new"
 
 
 # ----------------------------------------------------------------------------- utilidades
@@ -131,6 +135,19 @@ def enlace_hallazgo(clave):
     return f"{base}/?{urlencode({PARAM_HALLAZGO: clave})}"
 
 
+def enlace_reclamo(r):
+    """Abre un issue nuevo con el hallazgo ya identificado."""
+    cuerpo = (
+        f"**Hallazgo:** {r['titulo']}\n"
+        f"**DOI:** {r['clave']}\n"
+        f"**Enlace:** {enlace_hallazgo(r['clave'])}\n\n"
+        "**Reclamo o corrección:**\n\n"
+        "<!-- Explica qué está mal o qué falta. Si eres autor o autora del paper, indícalo. -->\n"
+    )
+    titulo = "Reclamo: " + r["clave"]
+    return f"{GITHUB_ISSUES}?{urlencode({'title': titulo, 'body': cuerpo})}"
+
+
 def etiquetas_hallazgo(r):
     """Tipo y confianza como etiquetas. Azul y gris: no son colores de estado."""
     partes = [f":violet-badge[{r['tipo_txt']}]",
@@ -187,6 +204,7 @@ def tarjeta_hallazgo(r, refs, compartir=True):
         if compartir:
             st.markdown("**Enlace a este hallazgo** (cópialo con el botón a la derecha):")
             st.code(enlace_hallazgo(r["clave"]), language=None)
+        st.markdown(f":material/flag: [Reclamar o corregir este hallazgo en GitHub]({enlace_reclamo(r)})")
 
 
 def resumir(texto, largo=150):
@@ -203,11 +221,71 @@ def al_seleccionar_hallazgo(key, claves):
         del st.query_params[PARAM_HALLAZGO]
 
 
-def informe_hallazgos(papers, hallazgos, refs):
-    st.title("Informe 1 · Hallazgos")
-    st.markdown("Inconsistencias encontradas en papers con al menos un autor de afiliación chilena, "
-                "con su evidencia, nivel de confianza y explicación posible.")
+def introduccion(papers, hallazgos, desplegada):
+    """Qué es el sitio, cómo se hizo y cómo leerlo. Solo afirma lo que documenta el README."""
+    cuenta = papers["estado"].value_counts()
+    revisados = int(cuenta.get("revisado", 0) + cuenta.get("revisado_parcial", 0))
+    pendientes = int(cuenta.get("pendiente", 0))
+
+    st.title("Papers chilenos revisados")
+    st.markdown(
+        f"Este sitio reúne la revisión de **{miles(len(papers))} papers** publicados entre 2020 y 2026 "
+        "con al menos un autor de afiliación chilena. En cada uno se buscaron **inconsistencias "
+        "comprobables en lo publicado**: imágenes repetidas como si fueran muestras distintas, "
+        "referencias cuyo DOI no corresponde a lo citado y estadísticas que no cuadran con sus propios datos. "
+        f"Hasta ahora hay **{miles(len(hallazgos))} hallazgos**."
+    )
+    st.markdown(
+        "**Por qué.** Es un análisis de transparencia con fines de auditoría. Revisiones como esta se "
+        "están haciendo en muchos lugares; aquí aplicamos el mismo análisis a la producción científica "
+        "con autores en Chile, como un aporte a ese esfuerzo."
+    )
     st.info(AVISO)
+    st.markdown(
+        f":material/flag: **Reclamos y correcciones:** si eres autor o autora de alguno de estos papers, "
+        f"o ves un error, [abre un issue en GitHub]({GITHUB_ISSUES}). Todo reclamo se registra y se "
+        "responde oficialmente como un issue, en público. "
+        f"Responsable: [{GITHUB_USUARIO}]({GITHUB_PERFIL}). "
+        f"Los datos y el código están en [{GITHUB_REPO.split('github.com/')[1]}]({GITHUB_REPO})."
+    )
+
+    with st.expander("Cómo se hizo y cómo leer este sitio", expanded=desplegada):
+        c1, c2, c3 = st.columns(3, gap="large")
+        with c1:
+            st.markdown("##### Qué se revisó")
+            st.markdown(
+                "Papers de 2020 a 2026 con texto completo en PubMed Central (con PMCID en OpenAlex), "
+                "más los retractados encontrados al cruzar con Retraction Watch. "
+                f"{miles(revisados)} tienen su texto revisado; {miles(pendientes)} esperan texto completo "
+                "y se reintentarán."
+            )
+        with c2:
+            st.markdown("##### Cómo se revisó")
+            st.markdown(
+                "Un programa marcó candidatos en los DOI citados, las estadísticas, las tablas y una "
+                "selección de figuras. Después, cada candidato se revisó uno por uno, y solo quedó como "
+                "hallazgo lo que se pudo comprobar con lo publicado."
+            )
+        with c3:
+            st.markdown("##### Cómo leerlo")
+            st.markdown(
+                "**Informe 1** (esta página): cada hallazgo con su evidencia, nivel de confianza "
+                "y una explicación posible. Cada uno tiene un enlace propio para compartirlo.  \n"
+                "**Informe 2**: el panorama de toda la base, con lo revisado, lo pendiente y lo retractado."
+            )
+        st.caption(
+            "Límites: no se buscaron imágenes en espejo ni se revisaron datos crudos, y una referencia "
+            "«no encontrada» puede existir en una fuente no indexada. No se ha contactado a autores ni "
+            "revistas. Fuentes: OpenAlex, Crossref, PubMed Central y Retraction Watch. "
+            "El detalle está en Informe 2 → «Alcance y fuentes»."
+        )
+
+
+def informe_hallazgos(papers, hallazgos, refs):
+    # Quien llega por el enlace de un hallazgo ve la intro breve y el método plegado.
+    introduccion(papers, hallazgos, desplegada=not st.query_params.get(PARAM_HALLAZGO))
+
+    st.header("Informe 1 · Hallazgos", divider="gray")
 
     total = len(hallazgos)
     revisados = int(papers["estado"].isin(["revisado", "revisado_parcial"]).sum())
@@ -569,6 +647,8 @@ def main():
         f"{miles(len(papers))} papers · {miles(len(hallazgos))} hallazgos · "
         f"{miles(len(refs))} referencias no encontradas")
     st.sidebar.caption("Datos: OpenAlex, Crossref, PubMed Central y Retraction Watch.")
+    st.sidebar.caption(f"Reclamos y correcciones: [abrir un issue]({GITHUB_ISSUES}) · "
+                       f"[Datos y código]({GITHUB_REPO})")
 
     navegacion.run()
 
