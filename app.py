@@ -67,6 +67,12 @@ def esc(texto):
     return str(texto).replace("$", r"\$")
 
 
+def tarjeta(columna, etiqueta, valor, contexto, ayuda=None):
+    """Métrica con su peso relativo debajo. Sin color ni flecha: no es bueno ni malo."""
+    columna.metric(etiqueta, valor, delta=contexto, delta_color="off", delta_arrow="off",
+                   help=ayuda, border=True)
+
+
 def seccion_readme(titulo):
     ruta = RAIZ / "README.md"
     if not ruta.exists():
@@ -163,11 +169,17 @@ def informe_hallazgos(papers, hallazgos, refs):
     st.info(AVISO)
 
     total = len(hallazgos)
+    revisados = int(papers["estado"].isin(["revisado", "revisado_parcial"]).sum())
+    alta = int((hallazgos["confianza"] == "alta").sum())
+    media = int((hallazgos["confianza"] == "media").sum())
+    sin_contactar = int((hallazgos["seguimiento"] == "sin_contactar").sum())
     c = st.columns(4)
-    c[0].metric("Hallazgos", miles(total))
-    c[1].metric("Confianza alta", miles((hallazgos["confianza"] == "alta").sum()))
-    c[2].metric("Confianza media", miles((hallazgos["confianza"] == "media").sum()))
-    c[3].metric("Sin contactar aún", miles((hallazgos["seguimiento"] == "sin_contactar").sum()))
+    tarjeta(c[0], "Hallazgos", miles(total), f"{pct(total, revisados)} de los revisados",
+            "Mide lo que esta revisión logró detectar con sus métodos, no la calidad de la investigación chilena.")
+    tarjeta(c[1], "Confianza alta", miles(alta), f"{pct(alta, total)} de los hallazgos")
+    tarjeta(c[2], "Confianza media", miles(media), f"{pct(media, total)} de los hallazgos")
+    tarjeta(c[3], "Sin contactar aún", miles(sin_contactar), f"de {miles(total)} hallazgos",
+            "Ningún autor ni revista ha sido contactado, salvo los casos ya corregidos por la revista.")
 
     st.subheader("Resumen por tipo")
     resumen = pd.crosstab(hallazgos["tipo_txt"], hallazgos["confianza"])
@@ -214,12 +226,18 @@ def pestana_resumen(papers, corridas):
     revisados = int(cuenta.get("revisado", 0) + cuenta.get("revisado_parcial", 0))
     con = int((papers["resultado"] == "con_hallazgo").sum())
 
+    pendientes = int(cuenta.get("pendiente", 0))
+    retractados = int(cuenta.get("retractado", 0) + cuenta.get("retractacion_por_confirmar", 0))
     c = st.columns(5)
-    c[0].metric("Papers registrados", miles(total))
-    c[1].metric("Revisados (completo o parcial)", miles(revisados))
-    c[2].metric("Pendientes", miles(cuenta.get("pendiente", 0)))
-    c[3].metric("Retractados", miles(cuenta.get("retractado", 0) + cuenta.get("retractacion_por_confirmar", 0)))
-    c[4].metric("Con hallazgo", miles(con))
+    tarjeta(c[0], "Papers registrados", miles(total), "con autor de afiliación chilena")
+    tarjeta(c[1], "Revisados", miles(revisados), f"{pct(revisados, total)} del total",
+            "Texto completo o parcial.")
+    tarjeta(c[2], "Pendientes", miles(pendientes), f"{pct(pendientes, total)} del total",
+            "Sin texto completo disponible; se deben reintentar.")
+    tarjeta(c[3], "Retractados", miles(retractados), f"{pct(retractados, total)} del total",
+            "Incluye 2 que solo OpenAlex marca como retractados y aún no se confirman.")
+    tarjeta(c[4], "Con hallazgo", miles(con), f"{pct(con, revisados)} de los revisados",
+            "Mide lo que esta revisión logró detectar con sus métodos, no la calidad de la investigación chilena.")
 
     st.subheader("Estado de revisión")
     tabla = pd.DataFrame({
@@ -257,13 +275,26 @@ def pestana_resumen(papers, corridas):
 
 
 def pestana_distribucion(papers):
-    st.subheader("Papers por año de publicación y estado")
+    st.subheader("Papers pendientes por año de publicación")
     reciente = papers[papers["anio"] >= 2020]
-    pivote = pd.crosstab(reciente["anio"].astype(int).astype(str), reciente["estado_txt"])
-    st.bar_chart(pivote)
-    antiguos = int((papers["anio"] < 2020).sum())
-    if antiguos:
-        st.caption(f"No incluye {antiguos} papers anteriores a 2020 (retractados encontrados al cruzar con Retraction Watch).")
+    por_estado = pd.crosstab(reciente["anio"].astype(int).astype(str), reciente["estado"])
+    por_estado.index.name = "Año"
+    por_estado["Total"] = por_estado.sum(axis=1)
+    por_estado["% pendiente"] = (100 * por_estado.get("pendiente", 0) / por_estado["Total"]).round(1)
+    mayor, menor = por_estado["% pendiente"].idxmax(), por_estado["% pendiente"].idxmin()
+    st.markdown(
+        "De los papers publicados cada año, qué porcentaje todavía no tiene texto completo revisado. "
+        f"Va de **{str(por_estado.loc[mayor, '% pendiente']).replace('.', ',')} %** en {mayor} "
+        f"a **{str(por_estado.loc[menor, '% pendiente']).replace('.', ',')} %** en {menor}."
+    )
+    st.bar_chart(por_estado["% pendiente"], y_label="% de los papers del año", sort=False)
+    with st.expander("Ver como tabla (todos los estados por año)"):
+        st.dataframe(
+            por_estado.rename(columns=ESTADOS).reset_index(), hide_index=True, width="stretch",
+            column_config={"% pendiente": st.column_config.NumberColumn("% pendiente", format="%.1f")})
+    st.caption("Los retractados están en la pestaña «Retractados y pendientes». "
+               f"No se incluyen {int((papers['anio'] < 2020).sum())} papers anteriores a 2020 "
+               "(retractados encontrados al cruzar con Retraction Watch).")
 
     st.subheader("Áreas")
     n = st.slider("Cantidad de áreas a mostrar", 5, 40, 15)
@@ -336,11 +367,14 @@ def pestana_referencias(papers, refs):
         "Citas que no aparecieron en OpenAlex ni en Crossref. "
         "**Una referencia «no encontrada» puede existir en una fuente no indexada o con el título traducido.**"
     )
-    c = st.columns(2)
-    c[0].metric("Citas señaladas", miles(len(refs)))
-    c[1].metric("Papers involucrados", miles(refs["clave"].nunique()))
-    por_tipo = refs["estado_doi_txt"].value_counts()
-    st.bar_chart(por_tipo.rename("Citas"), horizontal=True, sort=False)
+    tipos = refs["estado_doi"].value_counts()
+    otro, inexistente = int(tipos.get("de_otro_articulo", 0)), int(tipos.get("no_existe", 0))
+    c = st.columns(3)
+    tarjeta(c[0], "Citas señaladas", miles(len(refs)), f"en {miles(refs['clave'].nunique())} papers")
+    tarjeta(c[1], "DOI de otro artículo", miles(otro), f"{pct(otro, len(refs))} de las citas",
+            "El DOI existe, pero corresponde a un artículo distinto del título citado.")
+    tarjeta(c[2], "DOI inexistente", miles(inexistente), f"{pct(inexistente, len(refs))} de las citas",
+            "El DOI citado no existe en Crossref.")
 
     nombres = papers.set_index("clave")["titulo"]
     por_paper = refs.groupby("clave").agg(

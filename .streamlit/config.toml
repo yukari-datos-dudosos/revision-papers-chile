@@ -1,0 +1,14 @@
+# Con los dos temas definidos, el menú de Streamlit (⋮ → Settings → Theme)
+# ofrece Light, Dark y "Use system setting", que es lo que se aplica por defecto.
+
+[theme.light]
+primaryColor = "#1d4ed8"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f1f5f9"
+textColor = "#0f172a"
+
+[theme.dark]
+primaryColor = "#7aa7ff"
+backgroundColor = "#0e1117"
+secondaryBackgroundColor = "#1a1f2b"
+textColor = "#e6e9ef"
