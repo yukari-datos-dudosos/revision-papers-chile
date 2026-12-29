@@ -7,7 +7,9 @@ Uso:  streamlit run app.py
 Lee solo los CSV de data/ y el README.md; no escribe nada.
 """
 import re
+from functools import partial
 from pathlib import Path
+from urllib.parse import urlencode
 
 import pandas as pd
 import streamlit as st
@@ -50,6 +52,7 @@ TIPOS_DETALLE = {
 }
 DOI_ESTADOS = {"no_existe": "DOI inexistente", "de_otro_articulo": "DOI de otro artículo"}
 ORDEN_CONFIANZA = {"alta": 0, "media": 1, "baja": 2}
+PARAM_HALLAZGO = "doi"  # /hallazgos?doi=<clave> abre ese hallazgo
 
 
 # ----------------------------------------------------------------------------- utilidades
@@ -118,16 +121,34 @@ def csv_bytes(df):
 
 # ----------------------------------------------------------------------------- informe 1
 
-def tarjeta_hallazgo(r, refs):
+def enlace_hallazgo(clave):
+    """URL compartible que abre el informe 1 con este hallazgo seleccionado."""
+    base = (st.context.url or "").rstrip("/")
+    if not base.endswith("/hallazgos"):
+        base += "/hallazgos"
+    return f"{base}?{urlencode({PARAM_HALLAZGO: clave})}"
+
+
+def etiquetas_hallazgo(r):
+    """Tipo y confianza como etiquetas. Azul y gris: no son colores de estado."""
+    partes = [f":violet-badge[{r['tipo_txt']}]",
+              f":{'blue' if r['confianza'] == 'alta' else 'gray'}-badge[Confianza {r['confianza']}]"]
+    if r["seguimiento"] == "corregido_por_la_revista":
+        partes.append(":green-badge[:material/check: Corregido por la revista]")
+    return " ".join(partes)
+
+
+def tarjeta_hallazgo(r, refs, compartir=True):
     with st.container(border=True):
         st.markdown(f"#### {esc(r['titulo'])}")
-        partes = [r["tipo_txt"], f"confianza {r['confianza']}"]
+        st.markdown(etiquetas_hallazgo(r))
+        partes = []
         if r["revista"]:
             partes.append(esc(r["revista"]))
         if r["fecha_publicacion"]:
             partes.append(f"publicado {r['fecha_publicacion']}")
-        enlace = f"[{r['clave']}]({r['enlace']})" if r["enlace"] else r["clave"]
-        st.caption(" · ".join(partes) + " · " + enlace)
+        partes.append(f"[{r['clave']}]({r['enlace']})" if r["enlace"] else r["clave"])
+        st.caption(" · ".join(partes))
 
         st.markdown(f"**Qué se encontró.** {esc(r['detalle'])}")
         if r["explicacion_posible"]:
@@ -160,6 +181,24 @@ def tarjeta_hallazgo(r, refs):
 
         seg = r["seguimiento"].replace("_", " ")
         st.caption(f"Seguimiento: {seg} · registrado el {r['fecha']}")
+
+        if compartir:
+            st.markdown("**Enlace a este hallazgo** (cópialo con el botón a la derecha):")
+            st.code(enlace_hallazgo(r["clave"]), language=None)
+
+
+def resumir(texto, largo=150):
+    texto = " ".join(str(texto).split())
+    return texto if len(texto) <= largo else texto[:largo].rsplit(" ", 1)[0] + "…"
+
+
+def al_seleccionar_hallazgo(key, claves):
+    """Solo corre cuando el lector selecciona o deselecciona: la URL sigue su elección."""
+    filas = st.session_state[key]["selection"]["rows"]
+    if filas:
+        st.query_params[PARAM_HALLAZGO] = claves[filas[0]]
+    elif PARAM_HALLAZGO in st.query_params:
+        del st.query_params[PARAM_HALLAZGO]
 
 
 def informe_hallazgos(papers, hallazgos, refs):
@@ -194,7 +233,7 @@ def informe_hallazgos(papers, hallazgos, refs):
         st.caption(f"{corregidos} hallazgo(s) ya fueron corregidos por la revista; "
                    "lo contado es la versión original.")
 
-    st.subheader("Detalle de cada hallazgo")
+    st.subheader("Hallazgos")
     f1, f2, f3 = st.columns([2, 2, 3])
     tipos = f1.multiselect("Tipo", list(TIPOS.values()), default=list(TIPOS.values()))
     confs = f2.multiselect("Confianza", sorted(hallazgos["confianza"].unique(), key=lambda x: ORDEN_CONFIANZA.get(x, 9)),
@@ -207,14 +246,56 @@ def informe_hallazgos(papers, hallazgos, refs):
         base = (f["titulo"] + " " + f["revista"] + " " + f["detalle"] + " " + f["explicacion_posible"]).str.lower()
         f = f[base.str.contains(t, regex=False)]
 
-    st.write(f"Mostrando **{len(f)}** de {total} hallazgos.")
-    st.download_button("Descargar estos hallazgos (CSV)", csv_bytes(f.drop(columns=["tipo_txt"])),
+    f = f.reset_index(drop=True)
+    st.write(f"Mostrando **{len(f)}** de {total} hallazgos. "
+             "Selecciona una fila para ver su evidencia completa y un enlace para compartirlo.")
+
+    # La URL (?doi=…) es la fuente de verdad del hallazgo abierto.
+    clave = st.query_params.get(PARAM_HALLAZGO)
+    claves = f["clave"].tolist()
+    # La clave de la tabla cambia con los filtros: así la selección no queda apuntando a otra fila.
+    key = "tabla_hallazgos|" + "|".join(tipos) + "|" + "|".join(confs) + "|" + texto.strip().lower()
+    compacta = pd.DataFrame({
+        "Tipo": f["tipo_txt"],
+        "Confianza": f["confianza"].str.capitalize(),
+        "Título": f["titulo"],
+        "Revista": f["revista"],
+        "Año": f["fecha_publicacion"].str[:4],
+        "Qué se encontró": f["detalle"].map(resumir),
+    })
+    st.dataframe(
+        compacta, hide_index=True, width="stretch", key=key,
+        on_select=partial(al_seleccionar_hallazgo, key, claves), selection_mode="single-row",
+        selection_default={"selection": {"rows": [claves.index(clave)]}} if clave in claves else None,
+        column_config={
+            "Tipo": st.column_config.TextColumn(width="small"),
+            "Confianza": st.column_config.TextColumn(width="small"),
+            "Título": st.column_config.TextColumn(width="large"),
+            "Año": st.column_config.TextColumn(width="small"),
+            "Qué se encontró": st.column_config.TextColumn(width="large"),
+        })
+
+    if clave:
+        elegido = hallazgos[hallazgos["clave"] == clave]
+        if elegido.empty:
+            st.warning(f"El enlace apunta a un hallazgo que no está en la base: `{clave}`.")
+        else:
+            if clave not in claves:
+                st.caption("Este hallazgo no coincide con los filtros actuales; se muestra igual porque viene del enlace.")
+            for _, r in elegido.iterrows():
+                tarjeta_hallazgo(r, refs)
+
+    d1, d2 = st.columns([3, 2], vertical_alignment="center")
+    todos = d1.toggle("Mostrar todos los hallazgos filtrados en detalle",
+                      help="Útil para leerlos de corrido o imprimir la página.")
+    d2.download_button("Descargar estos hallazgos (CSV)", csv_bytes(f.drop(columns=["tipo_txt"])),
                        file_name="hallazgos_filtrados.csv", mime="text/csv")
+    if todos:
+        for _, r in f.iterrows():
+            if r["clave"] != clave:
+                tarjeta_hallazgo(r, refs)
 
-    for _, r in f.iterrows():
-        tarjeta_hallazgo(r, refs)
-
-    with st.expander("Tabla completa de hallazgos"):
+    with st.expander("Tabla completa de hallazgos (todas las columnas)"):
         st.dataframe(hallazgos.drop(columns=["tipo_txt"]), hide_index=True, width="stretch")
 
 
