@@ -123,10 +123,12 @@ def csv_bytes(df):
 
 def enlace_hallazgo(clave):
     """URL compartible que abre el informe 1 con este hallazgo seleccionado."""
+    # El informe 1 es la página por defecto: Streamlit la sirve en la raíz de la app.
     base = (st.context.url or "").rstrip("/")
-    if not base.endswith("/hallazgos"):
-        base += "/hallazgos"
-    return f"{base}?{urlencode({PARAM_HALLAZGO: clave})}"
+    for ruta in ("/hallazgos", "/revision"):
+        if base.endswith(ruta):
+            base = base[: -len(ruta)]
+    return f"{base}/?{urlencode({PARAM_HALLAZGO: clave})}"
 
 
 def etiquetas_hallazgo(r):
@@ -268,7 +270,7 @@ def informe_hallazgos(papers, hallazgos, refs):
         on_select=partial(al_seleccionar_hallazgo, key, claves), selection_mode="single-row",
         selection_default={"selection": {"rows": [claves.index(clave)]}} if clave in claves else None,
         column_config={
-            "Tipo": st.column_config.TextColumn(width="small"),
+            "Tipo": st.column_config.TextColumn(width="medium"),
             "Confianza": st.column_config.TextColumn(width="small"),
             "Título": st.column_config.TextColumn(width="large"),
             "Año": st.column_config.TextColumn(width="small"),
@@ -540,6 +542,10 @@ def pagina_hallazgos():
     informe_hallazgos(papers, hallazgos, refs)
 
 
+def pagina_hallazgos_alias():
+    pagina_hallazgos()
+
+
 def pagina_revision():
     papers, _, refs, corridas = cargar()
     informe_revision(papers, refs, corridas)
@@ -548,10 +554,14 @@ def pagina_revision():
 def main():
     papers, hallazgos, refs, _ = cargar()
 
-    # Cada informe tiene su propia URL: /hallazgos y /revision.
+    # El informe 1 es la página por defecto y vive en la raíz (/); su url_path no se usa.
+    # /hallazgos es un alias oculto del mismo informe, para los enlaces ya compartidos.
     navegacion = st.navigation([
-        st.Page(pagina_hallazgos, title="Informe 1 · Hallazgos", icon="🔎", url_path="hallazgos", default=True),
+        st.Page(pagina_hallazgos, title="Informe 1 · Hallazgos", icon="🔎", url_path="informe-hallazgos",
+                default=True),
         st.Page(pagina_revision, title="Informe 2 · Revisión de la base", icon="📊", url_path="revision"),
+        st.Page(pagina_hallazgos_alias, title="Informe 1 · Hallazgos", icon="🔎", url_path="hallazgos",
+                visibility="hidden"),
     ])
 
     st.sidebar.caption("Corte inicial: 29 de diciembre de 2026.")

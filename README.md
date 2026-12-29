@@ -43,7 +43,7 @@ Consulta OpenAlex, descarta lo que ya está en `papers.csv` y deja en `nuevos.cs
 
 Publicado en <https://yukari-datos-dudosos-revision-papers-chile-app-vsqwif.streamlit.app/>:
 
-- [Informe 1 · Hallazgos](https://yukari-datos-dudosos-revision-papers-chile-app-vsqwif.streamlit.app/hallazgos). Cada hallazgo tiene su enlace: `/hallazgos?doi=<doi>`.
+- [Informe 1 · Hallazgos](https://yukari-datos-dudosos-revision-papers-chile-app-vsqwif.streamlit.app/), en la raíz. Cada hallazgo tiene su enlace: `/?doi=<doi>` (también funciona `/hallazgos?doi=<doi>`).
 - [Informe 2 · Revisión de la base](https://yukari-datos-dudosos-revision-papers-chile-app-vsqwif.streamlit.app/revision)
 
 Se actualiza solo con cada push a `main`. Para correrlo en local:
