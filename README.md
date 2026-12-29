@@ -41,6 +41,13 @@ Consulta OpenAlex, descarta lo que ya está en `papers.csv` y deja en `nuevos.cs
 
 `app.py` es un sitio en Streamlit con dos informes: los hallazgos con su evidencia y el panorama de toda la base. Lee los CSV de `data/` y no modifica nada.
 
+Publicado en <https://yukari-datos-dudosos-revision-papers-chile-app-vsqwif.streamlit.app/>:
+
+- [Informe 1 · Hallazgos](https://yukari-datos-dudosos-revision-papers-chile-app-vsqwif.streamlit.app/hallazgos). Cada hallazgo tiene su enlace: `/hallazgos?doi=<doi>`.
+- [Informe 2 · Revisión de la base](https://yukari-datos-dudosos-revision-papers-chile-app-vsqwif.streamlit.app/revision)
+
+Se actualiza solo con cada push a `main`. Para correrlo en local:
+
 ```
 pip install -r requirements.txt
 streamlit run app.py
