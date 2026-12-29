@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Ver el sitio con los hallazgos
+    url: https://yukari-datos-dudosos-revision-papers-chile-app-vsqwif.streamlit.app/
+    about: Cada hallazgo tiene un enlace «Reclamar o corregir» que abre el formulario de reclamo ya rellenado.

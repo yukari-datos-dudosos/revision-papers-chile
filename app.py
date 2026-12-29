@@ -56,7 +56,7 @@ PARAM_HALLAZGO = "doi"  # /?doi=<clave> abre ese hallazgo
 GITHUB_USUARIO = "yukari-datos-dudosos"
 GITHUB_PERFIL = f"https://github.com/{GITHUB_USUARIO}"
 GITHUB_REPO = f"{GITHUB_PERFIL}/revision-papers-chile"
-GITHUB_ISSUES = f"{GITHUB_REPO}/issues/new"
+GITHUB_ISSUES = f"{GITHUB_REPO}/issues/new?template=reclamo.yml"  # .github/ISSUE_TEMPLATE/reclamo.yml
 
 
 # ----------------------------------------------------------------------------- utilidades
@@ -136,16 +136,9 @@ def enlace_hallazgo(clave):
 
 
 def enlace_reclamo(r):
-    """Abre un issue nuevo con el hallazgo ya identificado."""
-    cuerpo = (
-        f"**Hallazgo:** {r['titulo']}\n"
-        f"**DOI:** {r['clave']}\n"
-        f"**Enlace:** {enlace_hallazgo(r['clave'])}\n\n"
-        "**Reclamo o corrección:**\n\n"
-        "<!-- Explica qué está mal o qué falta. Si eres autor o autora del paper, indícalo. -->\n"
-    )
-    titulo = "Reclamo: " + r["clave"]
-    return f"{GITHUB_ISSUES}?{urlencode({'title': titulo, 'body': cuerpo})}"
+    """Abre el formulario de reclamo con el hallazgo ya identificado (los ids son los de reclamo.yml)."""
+    campos = {"title": "Reclamo: " + r["clave"], "doi": r["clave"], "enlace": enlace_hallazgo(r["clave"])}
+    return f"{GITHUB_ISSUES}&{urlencode(campos)}"
 
 
 def etiquetas_hallazgo(r):

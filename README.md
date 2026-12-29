@@ -4,7 +4,7 @@ Registro de papers con al menos un autor de afiliación chilena, para revisar lo
 
 Es un análisis de transparencia con fines de auditoría. Revisiones como esta se están haciendo en muchos lugares; aquí aplicamos el mismo análisis a la producción científica con autores en Chile, como un aporte a ese esfuerzo.
 
-**Reclamos y correcciones:** [abre un issue](https://github.com/yukari-datos-dudosos/revision-papers-chile/issues/new). Todo reclamo se registra y se responde oficialmente como un issue, en público. Responsable: [yukari-datos-dudosos](https://github.com/yukari-datos-dudosos).
+**Reclamos y correcciones:** [abre un issue](https://github.com/yukari-datos-dudosos/revision-papers-chile/issues/new?template=reclamo.yml). Todo reclamo se registra y se responde oficialmente como un issue, en público. Responsable: [yukari-datos-dudosos](https://github.com/yukari-datos-dudosos).
 
 **Un hallazgo es una inconsistencia comprobable en lo publicado, no una acusación de fraude.** Casi todos admiten un error honesto. `sin_hallazgo_confirmado` tampoco significa que un paper esté libre de problemas.
 

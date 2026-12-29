@@ -1,0 +1,80 @@
+name: Reclamo o corrección
+description: Reclama o corrige un hallazgo publicado en el sitio. Se registra y se responde aquí, en público.
+title: "Reclamo: "
+labels: ["reclamo"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gracias por escribir. Todo reclamo se registra y se responde oficialmente en este issue, en público.
+
+        Recuerda que **un hallazgo es una inconsistencia comprobable en lo publicado, no una acusación de fraude**. Si hay una explicación, una fe de erratas o datos que lo aclaren, este es el lugar para mostrarlos.
+
+  - type: input
+    id: doi
+    attributes:
+      label: DOI del paper
+      description: Aparece en la tarjeta del hallazgo. Si llegaste desde el sitio, ya viene rellenado.
+      placeholder: "10.3390/gels10120761"
+    validations:
+      required: true
+
+  - type: input
+    id: enlace
+    attributes:
+      label: Enlace al hallazgo
+      description: Opcional. El enlace de la tarjeta en el sitio.
+      placeholder: "https://yukari-datos-dudosos-revision-papers-chile-app-vsqwif.streamlit.app/?doi=..."
+    validations:
+      required: false
+
+  - type: dropdown
+    id: relacion
+    attributes:
+      label: ¿Cuál es tu relación con el paper?
+      options:
+        - Soy autor o autora del paper
+        - Represento a la revista o a la editorial
+        - Represento a una institución de los autores
+        - Lector o lectora, sin relación con el paper
+        - Otra
+    validations:
+      required: true
+
+  - type: dropdown
+    id: motivo
+    attributes:
+      label: Motivo del reclamo
+      options:
+        - El hallazgo es incorrecto
+        - Hay una explicación que el hallazgo no considera
+        - El paper ya fue corregido (fe de erratas, corrección o nueva versión)
+        - El paper fue retractado
+        - Hay un error en los datos del sitio (título, revista, fecha, autores)
+        - Otro
+    validations:
+      required: true
+
+  - type: textarea
+    id: detalle
+    attributes:
+      label: Qué está mal o qué falta
+      description: Explica el reclamo con el mayor detalle posible.
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidencia
+    attributes:
+      label: Evidencia
+      description: Enlaces a la fe de erratas, imágenes originales, datos, comunicación con la revista u otro respaldo. Puedes arrastrar archivos aquí.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: publico
+    attributes:
+      label: Antes de enviar
+      options:
+        - label: Entiendo que este issue y todo lo que adjunte serán públicos.
+          required: true
