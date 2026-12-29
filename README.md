@@ -37,6 +37,15 @@ python nuevos.py --dias 60
 
 Consulta OpenAlex, descarta lo que ya está en `papers.csv` y deja en `nuevos.csv` los nuevos y los pendientes por reintentar. No modifica la base. La ventana es larga porque algunos papers se indexan semanas después de publicarse.
 
+## Sitio web
+
+`app.py` es un sitio en Streamlit con dos informes: los hallazgos con su evidencia y el panorama de toda la base. Lee los CSV de `data/` y no modifica nada.
+
+```
+pip install -r requirements.txt
+streamlit run app.py
+```
+
 ## Alcance y límites
 
 - Cubre papers de 2020 a 2026 con PMCID en OpenAlex, más los retractados encontrados al cruzar con Retraction Watch.
